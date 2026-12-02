@@ -1,0 +1,134 @@
+/* Moinen's Hover Portraits. One fixed element (#mhp-hover) the script places; never takes the pointer unless pinned.
+   Family look (proposal §3.3): the portrait sits on an INK card with a soft drop shadow and a hairline accent frame like the
+   Talking Heads cards; the name rides on a skewed yellow plate with Titles/Comic, the IPU party-card plate. Tokens are
+   --mhp-* over core v14 variables; the plate keeps its comic colours in both themes (it is printed matter, not UI chrome).
+   Motion: opacity + a short rise in, opacity out; the CSS tilt is a transform with a short transition. Reduced motion:
+   fades only. Stacking: above the canvas and core's UI bars (z 30), under windows (100). */
+
+#mhp-hover {
+  --mhp-ink: #0c1a2e;
+  --mhp-yellow: #ffe72a;
+  --mhp-accent: color-mix(in srgb, var(--color-warm-2, #ee9b3a) 75%, white);
+  --mhp-radius: 10px;
+  --mhp-shadow: 0 18px 40px rgb(0 0 0 / .55), 0 4px 10px rgb(0 0 0 / .45);
+  --mhp-in: 160ms;
+  --mhp-out: 180ms;
+  --mhp-ease: cubic-bezier(.16, 1, .3, 1);
+  position: fixed;
+  z-index: 35;
+  left: 0; top: 0; width: 0; height: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 6px;
+  transition: opacity var(--mhp-out) ease-in, translate var(--mhp-out) ease-in, visibility 0s linear var(--mhp-out);
+  contain: layout style;
+}
+#mhp-hover.mhp-on {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition: opacity var(--mhp-in) var(--mhp-ease), translate var(--mhp-in) var(--mhp-ease), visibility 0s;
+}
+#mhp-hover.mhp-pinned { pointer-events: auto; cursor: pointer; }
+
+#mhp-hover .mhp-card {
+  position: relative;
+  width: 100%; height: 100%;
+  transform-origin: 50% 50%;
+  transition: transform 120ms ease-out;
+  will-change: transform;
+}
+#mhp-hover .mhp-media {
+  position: absolute; inset: 0;
+  overflow: hidden;
+  border-radius: var(--mhp-radius);
+}
+#mhp-hover .mhp-media > img,
+#mhp-hover .mhp-media > video,
+#mhp-hover .mhp-media > canvas {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+}
+/* the depth layer fades in over the flat picture once its first frame is drawn */
+#mhp-hover .mhp-depth { opacity: 0; transition: opacity 220ms ease-out; }
+#mhp-hover .mhp-depth.mhp-live { opacity: 1; }
+
+/* frame: family (default) */
+#mhp-hover[data-frame="family"] .mhp-media {
+  background: var(--mhp-ink);
+  box-shadow: var(--mhp-shadow), 0 0 0 1px color-mix(in srgb, var(--mhp-accent) 70%, transparent), inset 0 0 0 1px rgb(255 255 255 / .06);
+}
+#mhp-hover[data-frame="family"] .mhp-media::after {
+  /* soft inner edge like the TH cards (edge fade), drawn over the picture, under the plate */
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 0 18px 2px rgb(12 26 46 / .55);
+}
+#mhp-hover[data-frame="family"] .mhp-media::before {
+  /* accent tab on the top edge */
+  content: ""; position: absolute; z-index: 1; left: 14px; top: 0; width: 46px; height: 4px; border-radius: 0 0 3px 3px;
+  background: var(--mhp-accent);
+}
+/* frame: simple */
+#mhp-hover[data-frame="simple"] .mhp-media {
+  border: 2px solid var(--color-border, #777);
+  background: var(--color-cool-5, #1b1b1b);
+  box-shadow: 0 8px 20px rgb(0 0 0 / .45);
+}
+/* frame: none (cutouts, transparent pictures) */
+#mhp-hover[data-frame="none"] .mhp-media { overflow: visible; border-radius: 0; filter: drop-shadow(0 10px 18px rgb(0 0 0 / .55)); }
+
+/* name plate */
+#mhp-hover .mhp-plate {
+  position: absolute; z-index: 2;
+  left: 50%; bottom: -12px;
+  /* a long name on a narrow (tall) portrait wraps onto a second line, balanced, and may reach a little past the card */
+  width: max-content;
+  max-width: calc(100% + 20px);
+  translate: -50% 0;
+  transform: skewX(-12deg);
+  padding: 3px 14px 2px;
+  background: var(--mhp-yellow);
+  color: var(--mhp-ink);
+  box-shadow: 3px 3px 0 var(--mhp-ink);
+  font-family: Titles, Comic, "Arial Narrow", sans-serif;
+  font-size: clamp(14px, 1.15vw + 6px, 22px);
+  line-height: 1.15;
+  letter-spacing: .02em;
+  text-align: center;
+  text-wrap: balance;
+}
+#mhp-hover .mhp-plate[hidden] { display: none; }
+#mhp-hover .mhp-name { display: inline-block; transform: skewX(12deg); }
+#mhp-hover[data-frame="simple"] .mhp-plate {
+  transform: none; box-shadow: none; border-radius: 4px;
+  background: var(--color-cool-5, #1b1b1b); color: var(--color-light-1, #eee);
+  font-family: var(--font-primary, sans-serif); font-size: var(--font-size-14, 14px);
+}
+#mhp-hover[data-frame="simple"] .mhp-name { transform: none; }
+
+/* GM-only badges (hidden token, disguise) */
+#mhp-hover .mhp-badges { position: absolute; z-index: 2; top: 8px; right: 8px; display: flex; gap: 4px; flex-direction: column; align-items: flex-end; }
+#mhp-hover .mhp-badge {
+  padding: 1px 7px; border-radius: 3px;
+  background: rgb(12 26 46 / .85); color: #fff;
+  font: 600 var(--font-size-11, 11px)/1.4 var(--font-primary, sans-serif);
+  text-transform: uppercase; letter-spacing: .06em;
+  border: 1px solid rgb(255 255 255 / .25);
+}
+#mhp-hover .mhp-badge-hidden { border-color: var(--color-level-warning, #ee9b3a); }
+#mhp-hover .mhp-badge-disguised { border-color: #d36cff; }
+
+@media (prefers-reduced-motion: reduce) {
+  #mhp-hover, #mhp-hover.mhp-on { translate: none; }
+  #mhp-hover .mhp-card { transition: none; transform: none !important; }
+}
+
+/* settings window */
+.mhp-settings .mhp-checks { gap: 12px; flex-wrap: wrap; }
+.mhp-settings .mhp-checks label.checkbox { display: inline-flex; align-items: center; gap: 4px; }
+.mhp-settings .mhp-clashes { margin-top: 8px; }
+.mhp-settings .mhp-clashes ul { margin: 4px 0 0 18px; }

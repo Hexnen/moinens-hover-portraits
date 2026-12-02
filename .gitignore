@@ -1,0 +1,9 @@
+node_modules/
+*.bak
+
+# videos and screenshots of live checks stay local, not in the public repo
+dev/**/*.webm
+dev/**/*.mp4
+dev/**/*.gif
+dev/shots/
+dev/**/*.log

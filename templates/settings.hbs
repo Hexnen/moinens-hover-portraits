@@ -1,0 +1,61 @@
+<div class="mhp-settings-body">
+  <p class="hint">{{localize "MHP.Settings.Menu.Intro"}}</p>
+  <fieldset>
+    <legend>{{localize "MHP.Settings.Group.Who"}}</legend>
+    <div class="form-group">
+      <label for="mhp-minPermission">{{localize "MHP.Settings.minPermission.Name"}}</label>
+      <div class="form-fields">
+        <select id="mhp-minPermission" name="minPermission">
+          {{#each perm}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+      <p class="hint">{{localize "MHP.Settings.minPermission.Hint"}}</p>
+    </div>
+    <div class="form-group">
+      <label>{{localize "MHP.Settings.hideDispositions.Name"}}</label>
+      <div class="form-fields mhp-checks">
+        {{#each dispositions}}<label class="checkbox"><input type="checkbox" name="disp.{{key}}" {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}
+      </div>
+      <p class="hint">{{localize "MHP.Settings.hideDispositions.Hint"}}</p>
+    </div>
+    <div class="form-group">
+      <label for="mhp-inCombat">{{localize "MHP.Settings.inCombat.Name"}}</label>
+      <div class="form-fields">
+        <select id="mhp-inCombat" name="inCombat">
+          {{#each inCombat}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+      <p class="hint">{{localize "MHP.Settings.inCombat.Hint"}}</p>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>{{localize "MHP.Settings.Group.Look"}}</legend>
+    <div class="form-group">
+      <label for="mhp-frame">{{localize "MHP.Settings.frame.Name"}}</label>
+      <div class="form-fields">
+        <select id="mhp-frame" name="frame">
+          {{#each frames}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="mhp-nameplate">{{localize "MHP.Settings.nameplate.Name"}}</label>
+      <div class="form-fields"><input type="checkbox" id="mhp-nameplate" name="nameplate" {{#if nameplate}}checked{{/if}}></div>
+      <p class="hint">{{localize "MHP.Settings.nameplate.Hint"}}</p>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>{{localize "MHP.Settings.Group.ShowAll"}}</legend>
+    <div class="form-group">
+      <label for="mhp-showAllS">{{localize "MHP.Settings.showAllMs.Name"}}</label>
+      <div class="form-fields"><input type="number" id="mhp-showAllS" name="showAllS" value="{{showAllS}}" min="{{showMin}}" max="{{showMax}}" step="0.5"></div>
+      <p class="hint">{{localize "MHP.Settings.showAllMs.Hint"}}</p>
+    </div>
+  </fieldset>
+  {{#if clashes.length}}
+  <div class="mhp-clashes notification warning">
+    <p>{{localize "MHP.Settings.Clashes"}}</p>
+    <ul>{{#each clashes}}<li><b>{{action}}</b> ({{key}}): {{others}}</li>{{/each}}</ul>
+  </div>
+  {{/if}}
+</div>
