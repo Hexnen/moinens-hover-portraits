@@ -8,6 +8,7 @@ import { state as hoverState, close, pinShown } from "./hover.mjs";
 import { decisionFor } from "./decision.mjs";
 import { showAll } from "./show-all.mjs";
 import { libInfo } from "./aigen.mjs";
+import { flatStatus } from "./flat-reason.mjs";
 import { cfg } from "./settings.mjs";
 import { computeSceneDepth, missingDepth, sceneDepthStatus } from "./scene-depth.mjs";
 
@@ -26,7 +27,7 @@ export function buildApi() {
     version: 2,
     /** Everything a check needs: settings, machine state, what is shown, depth layer, caches, pins, the last shows' timings. */
     status: () => ({
-      settings: cfg(), hover: hoverState(), shown: presenter.current(), depth: depth.status(), aigen: libInfo(), images: images.stats(),
+      settings: cfg(), hover: hoverState(), shown: presenter.current(), depth: depth.status(), aigen: libInfo(), flat: flatStatus(), images: images.stats(),
       pins: pins.list(), sceneDepth: sceneDepthStatus(), timings: presenter.timings.map((r) => ({ ...r }))
     }),
     /** What this viewer would see for a token (null = nothing). */

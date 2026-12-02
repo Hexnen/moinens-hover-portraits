@@ -6,7 +6,8 @@ Plan and binding owner decisions: `Data/dev-shared/hover-portrait-proposal.md` (
 
 - `scripts/core/` pure rules, tested in Node, no Foundry globals: `visibility.mjs` (who sees which picture),
   `placement.mjs` (size + auto position), `machine.mjs` (hover state machine), `motion.mjs` (CSS tilt),
-  `packet.mjs` ("Show to all" packet), `gate.mjs` (which ai-gen library version we accept), `crop.mjs` (crop presets),
+  `packet.mjs` ("Show to all" packet), `gate.mjs` (which ai-gen library version we accept, with the reason when not),
+  `flat-reason.mjs` (why a card has no depth layer: choice / none / fault), `crop.mjs` (crop presets),
   `num.mjs`.
 - `scripts/*.mjs` Foundry glue, one job per file: `record.mjs` (token -> record), `decision.mjs`, `hover.mjs` (hooks +
   machine), `presenter.mjs` (one show: picture, CSS tilt, depth layer, timings, 404 fallback), `overlay.mjs` (the live
@@ -14,14 +15,18 @@ Plan and binding owner decisions: `Data/dev-shared/hover-portrait-proposal.md` (
   (Talking Heads public API only), `accent.mjs` (frame accent: TH intro colour, else `api.colors` sampler),
   `scene-depth.mjs` ("Compute depth for scene" through ai-gen `api.depth.run` v2), `depth.mjs` (WebGL layer through `api.parallaxLib`), `images.mjs` (decoded `<img>` cache),
   `preload.mjs`, `screen.mjs` (viewport + obstacles), `show-all.mjs` (moinen-sync bus), `keys.mjs`, `settings.mjs`,
-  `settings-app.mjs`, `token-config.mjs`, `aigen.mjs`, `api.mjs`, `module.mjs`.
+  `settings-app.mjs`, `token-config.mjs`, `aigen.mjs`, `flat-reason.mjs` (a flat card's reason: log line, GM hint for a
+  fault, `api.status().flat`), `api.mjs`, `module.mjs`.
 - `scripts/vendor/` byte-identical copies of Talking Heads files (header + `// ---- copy below ----`); refresh with
   `node dev/vendor.mjs`, checked by `dev/test-vendor-structure.mjs`.
 - `scripts/shared/sync/` moinen-sync, vendored by `node ../../dev-shared/moinen-sync/sync.mjs .` (checked with `--check`).
 
 ## Checks
 
-- `node dev/run-tests.mjs` (all Node tests).
+- `node dev/run-tests.mjs` (all Node tests). `test-aigen-contract.mjs` reads the installed ai-gen's `parallax-lib.mjs`
+  (version + export names) and fails when the gate would refuse it (fix-depth 2026-12-02: ai-gen's v2 turned every card flat).
+- Live repro of fix-depth: `Data/dev-shared/harness/suites/mhp-fixdepth.mjs` (the owner's two Industrial Yard actors, their index
+  entries verbatim; `--only BEFORE` on a HEAD copy, `--only AFTER` writes `dev/shots/fix-depth/`).
 - From `Data/modules`: `node --expose-internals moinen-maps/dev/free-identifiers.test.mjs moinens-hover-portraits/scripts` (must say ok).
 - Live: `Data/dev-shared/harness/suites/mhp.mjs` (GM + Test Gracz 1, real mouse hovers, latency, leaks, screenshots + webm
   into `dev/shots/`). A lane needs a junction `FoundryVTT-<lane>\Data\modules\moinens-hover-portraits` -> this folder and

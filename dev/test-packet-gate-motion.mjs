@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test, done } from "./t.mjs";
 import { cleanPacket, cleanDepth, remainingMs, SHOW_MS } from "../scripts/core/packet.mjs";
 import { cropView, cleanCrop, CROPS } from "../scripts/core/crop.mjs";
-import { libRoute, LIB_VERSION } from "../scripts/core/gate.mjs";
+import { libRoute, LIB_VERSION, LIB_VERSION_MAX } from "../scripts/core/gate.mjs";
 import { tiltFromToken, tiltCss, TILT } from "../scripts/core/motion.mjs";
 
 const SCENE = "AbCdEfGhIjKlMnOp", TOKEN = "QrStUvWxYz012345";
@@ -38,7 +38,8 @@ await test("gate: api.parallaxLib of a known version only", () => {
   assert.equal(libRoute({ active: true, lib }), "api");
   assert.equal(libRoute({ active: false, lib }), "");
   assert.equal(libRoute({ active: true, lib: null }), "", "an ai-gen without parallaxLib: flat");
-  assert.equal(libRoute({ active: true, lib: { version: LIB_VERSION + 1, load() {} } }), "", "a newer, unknown library");
+  assert.equal(libRoute({ active: true, lib: { version: LIB_VERSION_MAX, load() {} } }), "api", "v2: v1 + added names");
+  assert.equal(libRoute({ active: true, lib: { version: LIB_VERSION_MAX + 1, load() {} } }), "", "a newer, unknown library");
   assert.equal(libRoute({ active: true, lib: { version: LIB_VERSION } }), "", "no load()");
 });
 

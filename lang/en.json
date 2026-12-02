@@ -91,5 +91,6 @@
   "MHP.SceneDepth.Confirm": "Compute depth for {n} portrait(s) on \"{scene}\" with the local engine? This takes the GPU for a while.",
   "MHP.SceneDepth.Progress": "Depth {i}/{n}:",
   "MHP.SceneDepth.Done": "Depth done: {done} of {total} made, {failed} failed.",
-  "MHP.SceneDepth.Stopped": "Depth stopped: {done} of {total} made."
+  "MHP.SceneDepth.Stopped": "Depth stopped: {done} of {total} made.",
+  "MHP.Depth.Flat": "Hover portraits: the depth map exists but the hover card draws it flat ({reason}). Reload after updating Moinen's AI Gen; the console (F12) has the details."
 }

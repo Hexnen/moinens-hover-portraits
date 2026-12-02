@@ -91,5 +91,6 @@
   "MHP.SceneDepth.Confirm": "Policzyć głębię dla {n} portretów na „{scene}” lokalnym silnikiem? Zajmie to GPU na chwilę.",
   "MHP.SceneDepth.Progress": "Głębia {i}/{n}:",
   "MHP.SceneDepth.Done": "Głębia gotowa: {done} z {total}, nieudane: {failed}.",
-  "MHP.SceneDepth.Stopped": "Głębia przerwana: {done} z {total}."
+  "MHP.SceneDepth.Stopped": "Głębia przerwana: {done} z {total}.",
+  "MHP.Depth.Flat": "Portrety po najechaniu: mapa głębi istnieje, ale karta rysuje ją płasko ({reason}). Przeładuj po aktualizacji Moinen's AI Gen; szczegóły w konsoli (F12)."
 }

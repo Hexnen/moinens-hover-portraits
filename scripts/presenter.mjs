@@ -6,17 +6,21 @@ import { cfg } from "./settings.mjs";
 import * as overlay from "./overlay.mjs";
 import * as images from "./images.mjs";
 import * as depth from "./depth.mjs";
-import { peekDepth, lookupDepth } from "./aigen.mjs";
+import { peekDepth, lookupDepth, depthMaps, libInfo } from "./aigen.mjs";
 import { tokenBox } from "./screen.mjs";
 import { pointer, onPointer } from "./pointer.mjs";
 import { tiltFromToken, tiltCss } from "./core/motion.mjs";
 import { reducedMotion } from "./constants.mjs";
 import { accentFor } from "./accent.mjs";
+import { preReason } from "./core/flat-reason.mjs";
+import { noteFlat } from "./flat-reason.mjs";
+
+const depthMapsReady = () => !!depthMaps();
 
 let seq = 0;
 let cur = null;              // {seq, key, kind, token, src, depthLive, shot}
 let tiltRaf = 0;
-export const timings = [];   // the last shows: {src, warm, how, firstFrameMs, depthMs}
+export const timings = [];   // the last shows: {src, warm, how, firstFrameMs, depthMs, depthWhy}
 
 /** The longest side of the depth picture texture: the box's longest side is at most maxPx (core/placement sizeFor), in
  *  device pixels with a little headroom. The same for a prefetch and a show, so the cached asset is found. */
@@ -75,22 +79,37 @@ export async function show(view) {
   const name = c.nameplate ? view.name : "", badges = view.badges ?? [], frame = view.frame ?? c.frame;
   cur.shot = { key: view.key, src, m, name, badges, frame, accent, crop };
   const rect = overlay.present({ m, name, badges, frame, position: c.position, size: c.size, crop, accent, token: view.token ? tokenBox(view.token) : null });
-  const row = { src, kind: view.kind, how: view.how ?? "", warm, fallback: fell, firstFrameMs: null, depthMs: null };
+  const row = { src, kind: view.kind, how: view.how ?? "", warm, fallback: fell, firstFrameMs: null, depthMs: null, depthWhy: null };
   timings.unshift(row); timings.length = Math.min(timings.length, 20);
   requestAnimationFrame(() => { row.firstFrameMs = Math.round((performance.now() - t0) * 10) / 10; });
   cssTilt();
-  // the depth layer (never for a video, motion 0, reduced motion or "depth off on this device")
-  if (m.video || !c.depth || c.motion <= 0 || reducedMotion()) return my;
+  // the depth layer (never for a video, motion 0, reduced motion or "depth off on this device"); a flat show says why
+  // (row.depthWhy, flat-reason.mjs: a log line, a GM hint for a fault)
+  const flat = (why, detail = "") => { if (my === seq) { row.depthWhy = why; noteFlat(src, why, detail); } return my; };
+  const pre = preReason({ video: m.video, depthSetting: c.depth, motion: c.motion, reduced: reducedMotion() });
+  if (pre) return flat(pre);
   const info = view.depth !== undefined && !fell ? view.depth : (peekDepth(src) ?? (await lookupDepth(src)));
-  if (my !== seq || !info) return my;
+  if (my !== seq) return my;
+  if (!info) {
+    if (!depthMapsReady()) return flat(libInfo().reason || "no-aigen");
+    // the token art may have a map while the portrait (a different picture) has none: say so, never draw that map
+    // over the portrait (owner 2026-12-02). A card that fell back to the token art looked up the token art itself above.
+    const tokArt = !fell && view.fallback && view.fallback !== src ? await lookupDepth(view.fallback) : null;
+    return flat("no-map", tokArt ? `the token art ${view.fallback} has a depth map; the card shows the portrait, which has none` : "");
+  }
   const asset = await depth.prefetch({ ...info, image: info.image ?? src }, textureSide());
-  if (my !== seq || !asset) return my;
-  depth.start({
+  if (my !== seq) return my;
+  if (!asset) {
+    const why = depth.whyNot(), li = libInfo();
+    return why ? flat(why, `ai-gen ${li.aigen ?? "-"}, parallaxLib ${li.version ?? "-"}`) : flat("asset-failed", depth.lastLoadError());
+  }
+  row.depthWhy = "";
+  const started = depth.start({
     asset, host: overlay.mediaHost(), w: rect.layerW, h: rect.layerH, target, strength: c.motion,
     onFirst: () => { if (my === seq && cur) { cur.depthLive = true; overlay.tilt("none"); row.depthMs = Math.round(performance.now() - t0); } },
-    onSlow: () => { if (my === seq && cur) { cur.depthLive = false; cssTilt(); } }
+    onSlow: () => { if (my === seq && cur) { cur.depthLive = false; cssTilt(); flat(depth.whyNot() || "renderer:slow"); } }
   });
-  return my;
+  return started ? my : flat(depth.whyNot() || "renderer:nogl");
 }
 
 /** Hide whatever is shown (optionally only when `key` is the one shown); `cut` = at once, no fade (a pin took its place). */

@@ -11,7 +11,7 @@
 //   frames (a pointer move kicks it). Paused while ai-gen holds the GPU. The cost guard turns the layer off for this page
 //   when its own cost is too high (the CSS tilt takes over). The context is freed 10 s after the last hover.
 import { warn, reducedMotion } from "./constants.mjs";
-import { parallaxLib } from "./aigen.mjs";
+import { parallaxLib, libInfo } from "./aigen.mjs";
 import { SizedLru, MB } from "./vendor/lru.mjs";
 
 export const ASSET_BUDGET = 96 * MB;
@@ -23,6 +23,7 @@ const pending = new Map();
 let lib = null, R = null, canvas = null, raf = 0, lingerT = 0, guard = null, disabled = "";
 let play = null;              // {asset, target(), strength, onFirst, onSlow, drawn, still, sig}
 let motion = null, uploaded = "", lastT = 0, clock = 0, lastKind = null, lastCpu = 0;
+let lastError = "";           // the last asset load failure (whyNot / flat-reason.mjs)
 const stats = { contexts: 0, draws: 0, lastFirstMs: null, lastLoadMs: null };
 
 const keyOf = (info, side) => JSON.stringify([info.image, info.depth, info.rev || 0, info.format ?? null, side]);
@@ -33,6 +34,17 @@ export async function usable() {
   lib ??= await parallaxLib();
   return !!lib;
 }
+
+/** Why the layer cannot run on this page now ("" = it can): core/flat-reason.mjs codes. */
+export function whyNot() {
+  if (disabled) return `renderer:${disabled}`;
+  if (reducedMotion()) return "reduced-motion";
+  if (!lib) return libInfo().reason || "no-library";
+  return "";
+}
+
+/** The last asset load failure, "" when none. */
+export const lastLoadError = () => lastError;
 
 /** Load (or reuse) the picture + conditioned map of a depth info ({image, depth, format, sidecar, rev}). null on failure. */
 export function prefetch(info, side) {
@@ -51,7 +63,7 @@ export function prefetch(info, side) {
     assets.trim((k) => k === play?.asset?.key);
     stats.lastLoadMs = a.loadMs;
     return a;
-  })().catch((e) => { warn(`depth portrait: ${info.image}`, e); return null; }).finally(() => pending.delete(key));
+  })().catch((e) => { lastError = `${info.depth}: ${e?.message ?? e}`; warn(`depth portrait: ${info.image}`, e); return null; }).finally(() => pending.delete(key));
   pending.set(key, p);
   return p;
 }
@@ -178,7 +190,7 @@ function draw() {
 export function status() {
   return {
     lib: !!lib, disabled, context: !!R && !R.lost, playing: !!play, drawn: !!play?.drawn, assets: assets.size, assetBytes: assets.bytes,
-    pending: pending.size, guard: guard?.state?.() ?? null, ...stats
+    pending: pending.size, guard: guard?.state?.() ?? null, whyNot: whyNot(), lastError, ...stats
   };
 }
 
