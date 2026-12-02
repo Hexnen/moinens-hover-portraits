@@ -1,6 +1,7 @@
 // The one window for the world rules (proposal §3.2: ApplicationV2, one Save; the hub pattern of ai-gen). Client switches
 // stay in core's Configure Settings. "Preview" shows the portrait of the selected (else hovered) token with the values in
-// the form, without saving. The keybinding clashes of what the user bound are listed here.
+// the form, without saving. The keybinding clashes of what the user bound are listed here. Phase 4: "Compute depth for
+// scene" (scene-depth.mjs), also in the scene context menu.
 import { MODULE_ID } from "./constants.mjs";
 import { readWorld, setSetting, FRAMES } from "./settings.mjs";
 import { PERM, IN_COMBAT, DISPOSITION_KEYS, cleanSettings, decide } from "./core/visibility.mjs";
@@ -9,6 +10,7 @@ import { recordOf } from "./record.mjs";
 import { clashes } from "./keys.mjs";
 import * as presenter from "./presenter.mjs";
 import { hoveredToken } from "./hover.mjs";
+import { computeSceneDepth, depthApi } from "./scene-depth.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -20,7 +22,7 @@ export class HoverSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) 
     window: { title: "MHP.Settings.Menu.Name", icon: "fa-solid fa-id-badge", contentClasses: ["standard-form"] },
     position: { width: 520, height: "auto" },
     form: { handler: HoverSettingsApp.#onSubmit, closeOnSubmit: true },
-    actions: { preview: HoverSettingsApp.#onPreview }
+    actions: { preview: HoverSettingsApp.#onPreview, sceneDepth: HoverSettingsApp.#onSceneDepth }
   };
 
   static PARTS = {
@@ -39,6 +41,7 @@ export class HoverSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) 
       frames: FRAMES.map((k) => ({ value: k, label: loc(`MHP.Frame.${k}`), selected: k === w.frame })),
       showAllS: (Number(w.showAllMs) || SHOW_MS.initial) / 1000, showMin: SHOW_MS.min / 1000, showMax: SHOW_MS.max / 1000,
       nameplate: w.nameplate !== false,
+      sceneDepth: { can: !!depthApi() && !!canvas?.scene, scene: canvas?.scene?.name ?? "" },
       clashes: clashes().map((c) => ({ action: loc(`MHP.Keys.${c.action}.Name`), key: c.key, others: c.others.join(", ") })),
       buttons: [
         { type: "button", action: "preview", icon: "fa-solid fa-eye", label: "MHP.Settings.Preview" },
@@ -66,13 +69,15 @@ export class HoverSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) 
     for (const [k, val] of Object.entries(v)) if (JSON.stringify(now[k]) !== JSON.stringify(val)) await setSetting(k, val);
   }
 
+  static #onSceneDepth() { computeSceneDepth(canvas?.scene); }
+
   static #onPreview() {
     const token = canvas?.tokens?.controlled?.[0] ?? hoveredToken();
     if (!token) { ui.notifications.info("MHP.Settings.PreviewNone", { localize: true }); return; }
     const v = HoverSettingsApp.#values(this.element);
     const d = decide(recordOf(token), cleanSettings(v));
     if (!d.show) { ui.notifications.info("MHP.Settings.PreviewHidden", { localize: true }); return; }
-    presenter.show({ key: "preview", kind: "preview", src: d.img, name: v.nameplate ? d.name : "", badges: d.badges, token, how: "preview", frame: v.frame });
+    presenter.show({ key: "preview", kind: "preview", src: d.img, fallback: d.fallback, crop: d.crop, name: v.nameplate ? d.name : "", badges: d.badges, token, how: "preview", frame: v.frame });
     setTimeout(() => presenter.hide("preview"), 4000);
   }
 }

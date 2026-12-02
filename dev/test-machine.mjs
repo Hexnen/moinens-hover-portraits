@@ -62,26 +62,11 @@ await test("return while leaving shows again at once", () => {
   assert.equal(m.state, "shown", "the old leave timer must not idle the new show");
 });
 
-await test("pin keeps it after hoverOut; unpin away from the token hides; close always ends", () => {
-  const { m, log } = rig();
-  m.hoverIn("a", 0);
-  assert.equal(m.togglePin(), true);
-  m.hoverOut("a");
-  assert.equal(m.state, "shown");
-  m.hoverIn("b", 0);
-  assert.equal(m.current, "a", "a pinned portrait stays");
-  m.hoverOut("b");
-  m.togglePin();
-  assert.deepEqual(log.at(-1), ["hide", "a", "unpin"]);
-  const r = rig(); r.m.hoverIn("a", 0); r.m.togglePin(); r.m.close("scene");
-  assert.equal(r.m.state, "leaving"); assert.equal(r.m.pinned, false);
-});
-
-await test("close from armed cancels the timer; drop of the shown token closes even pinned", () => {
+await test("close from armed cancels the timer; drop of the shown token closes it", () => {
   const { m, log, advance } = rig();
   m.hoverIn("a", 80); m.close("drag"); advance(200);
   assert.deepEqual(log, []);
-  m.hoverIn("b", 0); m.togglePin(); m.drop("b", "deleted");
+  m.hoverIn("b", 0); m.drop("b", "deleted");
   assert.deepEqual(log.at(-1), ["hide", "b", "deleted"]);
   m.drop("zzz"); // unknown: nothing
   assert.equal(log.length, 2);

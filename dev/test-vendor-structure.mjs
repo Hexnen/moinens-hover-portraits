@@ -48,11 +48,12 @@ await test("lang: en and pl have the same keys, and cover every key the code nam
   const src = [...ours, ...walk("templates")].map(read).join("\n");
   for (const k of new Set([...src.matchAll(/["'`](MHP\.[A-Za-z]+(?:\.[A-Za-z-]+)+)["'`]/g)].map((x) => x[1]))) assert.ok(k in en, `missing ${k}`);
   // built keys: positions, frames, settings names / hints of the client settings, keybindings, badges
-  for (const p of ["auto", "top-left", "top-right", "bottom-left", "bottom-right", "left-middle", "right-middle"]) assert.ok(`MHP.Position.${p}` in en, p);
+  for (const p of ["auto", "token", "top-left", "top-right", "bottom-left", "bottom-right", "left-middle", "right-middle"]) assert.ok(`MHP.Position.${p}` in en, p);
   for (const k of ["enabled", "position", "size", "maxPx", "delay", "motion", "depth"]) for (const s of ["Name", "Hint"]) assert.ok(`MHP.Settings.${k}.${s}` in en, `${k}.${s}`);
   for (const k of ["showAll", "hold", "pin", "toggleLocal"]) for (const s of ["Name", "Hint"]) assert.ok(`MHP.Keys.${k}.${s}` in en, `${k}.${s}`);
   for (const k of ["hidden", "disguised"]) assert.ok(`MHP.Badge.${k}` in en, k);
-  for (const k of ["hide", "hideOwner"]) for (const s of ["Name", "Hint"]) assert.ok(`MHP.TokenConfig.${k}.${s}` in en);
+  for (const k of ["hide", "hideOwner", "crop"]) for (const s of ["Name", "Hint"]) assert.ok(`MHP.TokenConfig.${k}.${s}` in en);
+  for (const k of ["full", "bust", "face"]) assert.ok(`MHP.Crop.${k}` in en, k);
 });
 
 await test("keybindings: all unbound by default (no clash with core or other modules)", () => {
@@ -76,6 +77,25 @@ await test("the pure core imports only core / vendor files and touches no Foundr
     for (const m of s.matchAll(/from "([^"]+)"/g)) assert.match(m[1], /^\.\/|^\.\.\/vendor\//, `${f} imports ${m[1]}`);
     assert.doesNotMatch(s, /\b(game|canvas|foundry|Hooks|ui|CONFIG|document|window)\s*[.?[(]/, f);
   }
+});
+
+await test("other modules only through their public APIs: no import from a sibling module, TH / ai-gen in one file each", () => {
+  for (const f of ours) {
+    const s = read(f);
+    assert.doesNotMatch(s, /from "(\.\.\/)+(moinens-|moinen-)/, `${f} imports another module's file`);
+    if (f !== "scripts/th.mjs") assert.doesNotMatch(s, /game\.modules\.get\((TH_ID|"moinens-talking-heads")\)/, `${f}: Talking Heads only through th.mjs`);
+    if (f !== "scripts/aigen.mjs") assert.doesNotMatch(s, /game\.modules\.get\((AIGEN_ID|"moinens-ai-gen")\)/, `${f}: ai-gen only through aigen.mjs`);
+  }
+  // no local copy of the colour sampler (owner: reuse ai-gen's / TH's through api.colors, never a third copy)
+  assert.ok(!walk("scripts").some((f) => /color-sample/.test(f)), "no color-sample copy here");
+});
+
+await test("owner 2026-12-02: no depth button at the tokens (token config has none); the scene tool is GM-only and local-engine", () => {
+  const tc = read("scripts/token-config.mjs");
+  assert.doesNotMatch(tc, /computeSceneDepth|scene-depth|api\.depth|depthApi/);
+  const sd = read("scripts/scene-depth.mjs");
+  assert.match(sd, /engine: "browser"/);
+  assert.match(sd, /if \(!game\.user\.isGM \|\| !scene\) return null;/);
 });
 
 done();

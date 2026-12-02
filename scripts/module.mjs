@@ -10,6 +10,7 @@ import { installShowAll } from "./show-all.mjs";
 import { installTokenConfig } from "./token-config.mjs";
 import { warmScene } from "./preload.mjs";
 import { buildApi } from "./api.mjs";
+import { installSceneDepthMenu } from "./scene-depth.mjs";
 
 Hooks.once("init", () => {
   registerSettings(HoverSettingsApp);
@@ -17,6 +18,7 @@ Hooks.once("init", () => {
   installShowAll();
   installHover();
   installTokenConfig();
+  installSceneDepthMenu();
 });
 
 Hooks.once("ready", () => {

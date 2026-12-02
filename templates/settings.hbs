@@ -52,6 +52,15 @@
       <p class="hint">{{localize "MHP.Settings.showAllMs.Hint"}}</p>
     </div>
   </fieldset>
+  <fieldset>
+    <legend>{{localize "MHP.SceneDepth.Title"}}</legend>
+    <div class="form-group">
+      <div class="form-fields">
+        <button type="button" data-action="sceneDepth" {{#unless sceneDepth.can}}disabled{{/unless}}><i class="fa-solid fa-layer-group"></i> {{localize "MHP.SceneDepth.Button"}}</button>
+      </div>
+      <p class="hint">{{#if sceneDepth.can}}{{localize "MHP.SceneDepth.Hint" scene=sceneDepth.scene}}{{else}}{{localize "MHP.SceneDepth.NoAigen"}}{{/if}}</p>
+    </div>
+  </fieldset>
   {{#if clashes.length}}
   <div class="mhp-clashes notification warning">
     <p>{{localize "MHP.Settings.Clashes"}}</p>

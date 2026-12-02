@@ -1,7 +1,7 @@
 // core/placement.mjs: size and the "auto" position (owner default) that avoids core UI, the family HUDs and the token.
 import assert from "node:assert/strict";
 import { test, done } from "./t.mjs";
-import { sizeFor, freeField, rectAt, place, overlap, cleanSize, POSITIONS, AUTO_ORDER, MARGIN } from "../scripts/core/placement.mjs";
+import { sizeFor, freeField, rectAt, place, overlap, cleanSize, rectNearToken, POSITIONS, AUTO_ORDER, MARGIN } from "../scripts/core/placement.mjs";
 
 const VP = { x: 0, y: 0, w: 1920, h: 1080 };
 const sidebar = { x: 1620, y: 0, w: 300, h: 1080 };
@@ -46,13 +46,37 @@ await test("auto: least covered wins when every place covers something; ties kee
 });
 
 await test("fixed positions are used as asked, inside the free field", () => {
-  for (const pos of POSITIONS.filter((p) => p !== "auto")) {
+  for (const pos of POSITIONS.filter((p) => p !== "auto" && p !== "token")) {
     const r = place({ position: pos, size: { w: 200, h: 300 }, viewport: VP, obstacles: [sidebar] });
     assert.equal(r.pos, pos);
     assert.ok(r.x >= 0 && r.x + r.w <= sidebar.x, pos);
     assert.ok(r.y >= 0 && r.y + r.h <= VP.h, pos);
   }
   assert.equal(place({ position: "bottom-left", size: { w: 200, h: 200 }, viewport: VP, obstacles: [party] }).score > 0, true, "a fixed place may cover things");
+});
+
+await test("at the token: beside it (right first, else left), centred on it, inside the field; no token = auto", () => {
+  const size = { w: 200, h: 300 };
+  const tok = { x: 600, y: 400, w: 100, h: 100 };
+  const r = place({ position: "token", size, viewport: VP, obstacles: [sidebar], token: tok });
+  assert.equal(r.pos, "token");
+  assert.equal(r.x, tok.x + tok.w + MARGIN);
+  assert.equal(r.y, 450 - 150);
+  assert.equal(overlap(r, tok), 0);
+  const nearSidebar = place({ position: "token", size, viewport: VP, obstacles: [sidebar], token: { x: 1450, y: 20, w: 100, h: 100 } });
+  assert.equal(nearSidebar.x, 1450 - MARGIN - 200, "no room right of it: the left side");
+  assert.equal(nearSidebar.y, MARGIN, "kept inside the field at the top");
+  assert.equal(place({ position: "token", size, viewport: VP, obstacles: [sidebar], token: null }).pos, AUTO_ORDER[0]);
+  const huge = rectNearToken({ w: 1000, h: 300 }, { x: 0, y: 0, w: 1200, h: 800 }, { x: 500, y: 300, w: 100, h: 100 });
+  assert.ok(huge.x >= MARGIN && huge.x + huge.w <= 1200, "neither side fits: inside the field");
+});
+
+await test("pinned portraits as obstacles: the next auto place avoids a pinned card", () => {
+  const size = { w: 300, h: 300 };
+  const first = place({ size, viewport: VP, obstacles: [sidebar] });
+  const second = place({ size, viewport: VP, obstacles: [sidebar, first] });
+  assert.notEqual(second.pos, first.pos);
+  assert.equal(overlap(first, second), 0);
 });
 
 done();

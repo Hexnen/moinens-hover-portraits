@@ -13,6 +13,7 @@
 // Honesty (§5 point 7): this is hiding in the UI, not security: a player with the console can read any actor.img they hold.
 import { masked, nameOf } from "../vendor/identity-pure.mjs";
 import { cleanPath } from "../vendor/text-pure.mjs";
+import { cleanCrop } from "./crop.mjs";
 
 export const PERM = Object.freeze({ NONE: 0, LIMITED: 1, OBSERVER: 2, OWNER: 3 });
 export const DISP = Object.freeze({ SECRET: -2, HOSTILE: -1, NEUTRAL: 0, FRIENDLY: 1 });
@@ -63,6 +64,23 @@ export function pictureOf(r, { forPlayers = true } = {}) {
   return tok && !isDefaultIcon(tok) ? tok : "";
 }
 
+/** Owner 2026-12-02: a portrait that does not load (404) falls back to the token's art, like a placeholder portrait. The
+ *  fallback of a shown picture: the token's texture when it is a usable file and not the picture itself ("" = none; a
+ *  masked character already shows its texture, so it has none). */
+export function fallbackOf(r, img) {
+  const tok = usablePath(r?.tokenSrc);
+  return tok && !isDefaultIcon(tok) && tok !== img ? tok : "";
+}
+
+/** The crop preset of a shown picture (core/crop.mjs): the actor's own preset only on the actor's portrait. */
+export function cropFor(r, img, { forPlayers = true } = {}) {
+  if (!img || (forPlayers && masked(r)) || img !== usablePath(r?.actorImg)) return "full";
+  return cleanCrop(r?.cropActor) || "full";
+}
+
+/** The picture fields of a decision / packet: img, fallback, crop. */
+const pictureFields = (r, img, o) => ({ img, fallback: fallbackOf(r, img), crop: cropFor(r, img, o) });
+
 /** May this viewer read the token's name on the canvas while hovering it (TOKEN_DISPLAY_MODES)? */
 export function nameVisible(r) {
   if (!r) return false;
@@ -75,7 +93,7 @@ export function nameVisible(r) {
 /** May EVERY viewer read the name (for "Show to all")? */
 export const namePublic = (r) => [DISPLAY.HOVER, DISPLAY.ALWAYS].includes(Number(r?.displayName));
 
-const no = (why) => ({ show: false, why, img: "", name: "", badges: [], masked: false });
+const no = (why) => ({ show: false, why, img: "", fallback: "", crop: "full", name: "", badges: [], masked: false });
 
 /** The combat rule (all viewers, the GM too): "show" | "hide" in a started combat | "turn" = only the current combatant. */
 function combatBlocks(r, s) {
@@ -88,9 +106,9 @@ function combatBlocks(r, s) {
  * Decide the hover for one viewer.
  * @param {object} r  record (scripts/record.mjs): isGM, isOwner, permission, hidden, visible, disposition, detectionFiltered,
  *   flagHide, flagHideOwner, displayName, inCombat, isTurn, hasActor, actorImg, tokenSrc, protoSrc, tokenName, protoName,
- *   combatantName, owned
+ *   combatantName, owned, cropActor
  * @param {object} settings  cleanSettings form
- * @returns {{show:boolean, why:string, img:string, name:string, badges:string[], masked:boolean}}  (video or image: the
+ * @returns {{show:boolean, why:string, img:string, fallback:string, crop:string, name:string, badges:string[], masked:boolean}}  (video or image: the
  *   glue asks core's VideoHelper)
  */
 export function decide(r, settings = DEFAULTS) {
@@ -106,7 +124,7 @@ export function decide(r, settings = DEFAULTS) {
     const badges = [];
     if (r.hidden) badges.push("hidden");
     if (isMasked) badges.push("disguised");
-    return { show: true, why: "gm", img, name: publicNameOf(r), badges, masked: isMasked };
+    return { show: true, why: "gm", ...pictureFields(r, img, { forPlayers: false }), name: publicNameOf(r), badges, masked: isMasked };
   }
   if (r.hidden) return no("hidden");
   if (r.visible === false) return no("not-visible");
@@ -122,17 +140,30 @@ export function decide(r, settings = DEFAULTS) {
   }
   const img = pictureOf(r, { forPlayers: true });
   if (!img) return no("no-picture");
-  return { show: true, why: "player", img, name: nameVisible(r) ? publicNameOf(r) : "", badges: [], masked: isMasked };
+  return { show: true, why: "player", ...pictureFields(r, img, { forPlayers: true }), name: nameVisible(r) ? publicNameOf(r) : "", badges: [], masked: isMasked };
 }
 
 /**
  * What "Show to all" sends (the GM decides everything; receivers add nothing): it skips the player rules on purpose
  * (§5 point 6) but NEVER the disguise: a masked character sends only its token texture and its public name.
- * @returns {{img:string, name:string}|null}
+ * @returns {{img:string, fallback:string, crop:string, name:string}|null}
  */
 export function showAllPicture(r) {
   if (!r?.hasActor) return null;
   const img = pictureOf(r, { forPlayers: true });
   if (!img) return null;
-  return { img, name: namePublic(r) ? publicNameOf(r) : "" };
+  return { ...pictureFields(r, img, { forPlayers: true }), name: namePublic(r) ? publicNameOf(r) : "" };
+}
+
+/**
+ * "Compute depth for scene" (GM, phase 4): every picture some viewer of these records may get as a hover: the actor's
+ * portrait (the GM's view) and what players see (a disguise's token texture), each once, in token order.
+ */
+export function scenePictures(records) {
+  const out = [];
+  for (const r of records ?? []) {
+    if (!r?.hasActor) continue;
+    for (const img of [pictureOf(r, { forPlayers: false }), pictureOf(r, { forPlayers: true })]) if (img && !out.includes(img)) out.push(img);
+  }
+  return out;
 }

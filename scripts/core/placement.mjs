@@ -5,7 +5,7 @@
 // Rects are {x, y, w, h} in CSS px of the viewport.
 import { clamp } from "./num.mjs";
 
-export const POSITIONS = Object.freeze(["auto", "top-left", "top-right", "bottom-left", "bottom-right", "left-middle", "right-middle"]);
+export const POSITIONS = Object.freeze(["auto", "token", "top-left", "top-right", "bottom-left", "bottom-right", "left-middle", "right-middle"]);
 /** "auto" tries these in order; the first with the least covered area wins (ties keep the order). */
 export const AUTO_ORDER = Object.freeze(["top-right", "top-left", "right-middle", "left-middle", "bottom-right", "bottom-left"]);
 export const SIZE = Object.freeze({ pct: [10, 60, 1], maxPx: [160, 1200, 10] });
@@ -74,16 +74,38 @@ export function rectAt(pos, size, field, margin = MARGIN) {
 }
 
 /**
+ * "At the token" (phase 4): beside the token's screen box, vertically centred on it, on the side with room (right first,
+ * then left; neither: the side with more room, kept inside the field). The canvas pan / zoom moves it with the token.
+ */
+export function rectNearToken(size, field, token, margin = MARGIN) {
+  const cy = token.y + token.h / 2;
+  const y = clamp(Math.round(cy - size.h / 2), field.y + margin, Math.max(field.y + margin, field.y + field.h - margin - size.h));
+  const right = token.x + token.w + margin, left = token.x - margin - size.w;
+  const roomR = field.x + field.w - margin - right, roomL = left - (field.x + margin);
+  let x;
+  if (roomR >= size.w) x = right;
+  else if (roomL >= 0) x = left;
+  else x = roomR - size.w >= roomL ? right : left;
+  x = clamp(Math.round(x), field.x + margin, Math.max(field.x + margin, field.x + field.w - margin - size.w));
+  return { x, y, w: size.w, h: size.h };
+}
+
+/**
  * Pick the place. `position` = one of POSITIONS; "auto" scores every AUTO_ORDER candidate by the area it would cover:
  * obstacles count once, the hovered token's box four times (never hide what the pointer is on); the lowest wins.
- * A fixed position is used as asked (inside the free field), whatever it covers.
+ * A fixed position is used as asked (inside the free field), whatever it covers; "token" without a token box = auto.
+ * Pinned portraits come in as obstacles too (the live hover avoids them).
  * @returns {{x, y, w, h, pos, score}}
  */
 export function place({ position = "auto", size, viewport, obstacles = [], token = null, margin = MARGIN }) {
   const field = freeField(viewport, obstacles);
   const inner = obstacles.filter((o) => area(o) > 0 && overlap(o, field) > 0);
   const score = (r) => inner.reduce((s, o) => s + overlap(r, o), 0) + 4 * overlap(r, token);
-  if (position !== "auto" && POSITIONS.includes(position)) {
+  if (position === "token" && area(token) > 0) {
+    const r = rectNearToken(size, field, token, margin);
+    return { ...r, pos: "token", score: score(r) };
+  }
+  if (position !== "auto" && position !== "token" && POSITIONS.includes(position)) {
     const r = rectAt(position, size, field, margin);
     return { ...r, pos: position, score: score(r) };
   }

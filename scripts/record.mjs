@@ -7,11 +7,13 @@ export function activeCombat(sceneId = canvas?.scene?.id) {
   return c?.started && (!c.scene || c.scene.id === sceneId) ? c : null;
 }
 
-/** The record (core/visibility.mjs header) of a Token placeable for the current user. */
+/** The record (core/visibility.mjs header) of a Token placeable (or a TokenDocument of a scene not drawn: then the
+ *  canvas facts, visible / detection, read as "seen") for the current user. */
 export function recordOf(token, user = game.user) {
-  const doc = token?.document;
+  const doc = token?.document ?? (token instanceof foundry.documents.TokenDocument ? token : null);
   if (!doc) return null;
-  const actor = token.actor ?? null;
+  const placeable = doc.object ?? (token?.document ? token : null);
+  const actor = doc.actor ?? null;
   const base = doc.actorLink ? actor : (doc.baseActor ?? actor);
   const proto = base?.prototypeToken ?? null;
   const combat = activeCombat(doc.parent?.id);
@@ -23,9 +25,9 @@ export function recordOf(token, user = game.user) {
     isOwner: !!(actor?.testUserPermission?.(user, "OWNER") || doc.testUserPermission?.(user, "OWNER")),
     owned: !!actor?.hasPlayerOwner,
     hidden: doc.hidden === true,
-    visible: token.visible !== false,
+    visible: placeable?.visible !== false,
     disposition: Number(doc.disposition ?? 0),
-    detectionFiltered: !!token.detectionFilter,
+    detectionFiltered: !!placeable?.detectionFilter,
     flagHide: doc.getFlag?.(MODULE_ID, FLAGS.hide) === true,
     flagHideOwner: doc.getFlag?.(MODULE_ID, FLAGS.hideOwner) === true,
     displayName: Number(doc.displayName ?? 0),
@@ -36,6 +38,7 @@ export function recordOf(token, user = game.user) {
     protoSrc: proto?.texture?.src ?? "",
     tokenName: doc.name ?? "",
     protoName: proto?.name ?? "",
-    combatantName: combatant?.name ?? ""
+    combatantName: combatant?.name ?? "",
+    cropActor: base?.getFlag?.(MODULE_ID, FLAGS.crop) ?? ""
   };
 }

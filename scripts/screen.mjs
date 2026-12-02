@@ -34,8 +34,12 @@ export function obstacles() {
 /** The token's box in viewport px (the canvas may not start at 0,0). null without a canvas. */
 export function tokenBox(token) {
   const view = canvas?.app?.view;
-  const t = canvas?.stage?.worldTransform;
-  if (!token || !view || !t) return null;
+  const st = canvas?.stage;
+  if (!token || !view || !st) return null;
+  // the stage is the root: its world transform is its local one, which is current right after a pan (the world transform
+  // is only refreshed by the next render, so a canvasPan handler would read the old view)
+  st.transform?.updateLocalTransform?.();
+  const t = st.localTransform ?? st.worldTransform;
   const b = token.bounds ?? { x: token.x, y: token.y, width: token.w, height: token.h };
   const c = view.getBoundingClientRect();
   const sx = c.width / (view.width / (canvas.app.renderer?.resolution ?? 1) || c.width);

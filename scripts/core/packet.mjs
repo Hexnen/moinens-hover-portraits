@@ -3,6 +3,7 @@
 // scene they view and clean the packet here (the bus schema: anything malformed is dropped).
 import { clamp } from "./num.mjs";
 import { usablePath } from "./visibility.mjs";
+import { cleanCrop } from "./crop.mjs";
 import { cleanText, NAME_MAX } from "../vendor/identity-pure.mjs";
 
 export const SHOW_MS = Object.freeze({ min: 1000, max: 30000, step: 500, initial: 6000 });
@@ -18,7 +19,11 @@ export function cleanDepth(d) {
   return { depth, format, sidecar: d.sidecar === false ? false : !!d.sidecar, rev };
 }
 
-/** Build (sender) or clean (receiver) a packet. null = invalid. */
+/** "#rrggbb" (lower case) or "": the frame accent the sender chose. */
+export const cleanHex = (v) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim().toLowerCase() : "");
+
+/** Build (sender) or clean (receiver) a packet. The sender decides the picture, its token-art fallback (a 404 portrait),
+ *  the crop preset and the frame accent; the receiver uses them as they come. null = invalid. */
 export function cleanPacket(p) {
   if (!p || typeof p !== "object") return null;
   const scene = typeof p.scene === "string" && ID.test(p.scene) ? p.scene : null;
@@ -26,7 +31,9 @@ export function cleanPacket(p) {
   const img = usablePath(p.img);
   if (!scene || !img) return null;
   const ms = clamp(Math.round(Number(p.ms) || SHOW_MS.initial), SHOW_MS.min, SHOW_MS.max);
-  const out = { scene, token, img, video: p.video === true, name: cleanText(p.name, NAME_MAX), ms, depth: cleanDepth(p.depth) };
+  const fallback = usablePath(p.fallback);
+  const out = { scene, token, img, video: p.video === true, name: cleanText(p.name, NAME_MAX), ms, depth: cleanDepth(p.depth),
+    fallback: fallback && fallback !== img ? fallback : "", crop: cleanCrop(p.crop) || "full", accent: cleanHex(p.accent) };
   if (Number.isFinite(Number(p.at))) out.at = Number(p.at);
   if (Number.isFinite(Number(p.seed))) out.seed = Number(p.seed) >>> 0;
   if (typeof p.from === "string" && p.from.length <= 64) out.from = p.from;

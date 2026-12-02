@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test, done } from "./t.mjs";
 import { cleanPacket, cleanDepth, remainingMs, SHOW_MS } from "../scripts/core/packet.mjs";
+import { cropView, cleanCrop, CROPS } from "../scripts/core/crop.mjs";
 import { libRoute, LIB_VERSION } from "../scripts/core/gate.mjs";
 import { tiltFromToken, tiltCss, TILT } from "../scripts/core/motion.mjs";
 
@@ -9,7 +10,7 @@ const SCENE = "AbCdEfGhIjKlMnOp", TOKEN = "QrStUvWxYz012345";
 
 await test("packet: clean, clamped, malformed dropped", () => {
   const p = cleanPacket({ scene: SCENE, token: TOKEN, img: "worlds/w/a.webp", name: "  Hero\n", ms: 999999, at: 5, seed: -1, from: "pg", extra: "x" });
-  assert.deepEqual(p, { scene: SCENE, token: TOKEN, img: "worlds/w/a.webp", video: false, name: "Hero", ms: SHOW_MS.max, depth: null, at: 5, seed: 4294967295, from: "pg" });
+  assert.deepEqual(p, { scene: SCENE, token: TOKEN, img: "worlds/w/a.webp", video: false, name: "Hero", ms: SHOW_MS.max, depth: null, fallback: "", crop: "full", accent: "", at: 5, seed: 4294967295, from: "pg" });
   assert.equal(cleanPacket({ scene: "bad", img: "a.webp" }), null);
   assert.equal(cleanPacket({ scene: SCENE, img: "javascript:x" }), null);
   assert.equal(cleanPacket({ scene: SCENE, img: "a.webp", token: "nope" }).token, null);
@@ -50,6 +51,26 @@ await test("CSS tilt from the pointer relative to the token", () => {
   assert.equal(tiltCss({ x: 0, y: 0 }), "none");
   assert.equal(tiltCss({ x: 1, y: 0 }, 0), "none", "motion 0 = flat");
   assert.equal(tiltCss({ x: 1, y: -1 }, 1), `perspective(${TILT.perspective}px) rotateX(${TILT.maxDeg.toFixed(2)}deg) rotateY(${TILT.maxDeg.toFixed(2)}deg)`);
+});
+
+await test("packet: the sender's fallback, crop and accent, cleaned", () => {
+  const p = cleanPacket({ scene: SCENE, img: "a.webp", fallback: "t.webp", crop: "face", accent: "#AbCdEf" });
+  assert.equal(p.fallback, "t.webp"); assert.equal(p.crop, "face"); assert.equal(p.accent, "#abcdef");
+  const bad = cleanPacket({ scene: SCENE, img: "a.webp", fallback: "javascript:x", crop: "<b>", accent: "red" });
+  assert.equal(bad.fallback, ""); assert.equal(bad.crop, "full"); assert.equal(bad.accent, "");
+  assert.equal(cleanPacket({ scene: SCENE, img: "a.webp", fallback: "a.webp" }).fallback, "", "no fallback to itself");
+});
+
+await test("crop view: the box takes the crop's shape and the whole picture lies inside it", () => {
+  const full = cropView("full", 0.75);
+  assert.equal(full.aspect, 0.75);
+  assert.deepEqual(full.layer, { left: -0, top: -0, width: 100, height: 100 });
+  const f = cropView("face", 0.75), c = CROPS.face;
+  assert.ok(Math.abs(f.aspect - 0.75 * c.w / c.h) < 1e-9);
+  assert.ok(Math.abs(f.layer.width - 100 / c.w) < 1e-9 && Math.abs(f.layer.left + (c.x / c.w) * 100) < 1e-9);
+  // the crop's top-left corner of the picture sits at the box's 0,0: left% + x * width% = 0
+  assert.ok(Math.abs(f.layer.left + c.x * f.layer.width) < 1e-9 && Math.abs(f.layer.top + c.y * f.layer.height) < 1e-9);
+  assert.equal(cleanCrop("bust"), "bust"); assert.equal(cleanCrop("toString"), ""); assert.equal(cropView("nope", 2).aspect, 2);
 });
 
 done();

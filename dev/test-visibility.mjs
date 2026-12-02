@@ -1,7 +1,7 @@
 // core/visibility.mjs: who sees which picture (proposal §5 + owner decisions 2026-12-02).
 import assert from "node:assert/strict";
 import { test, done } from "./t.mjs";
-import { decide, showAllPicture, pictureOf, nameVisible, usablePath, isDefaultIcon, cleanSettings, publicNameOf, PERM, DISP, DISPLAY } from "../scripts/core/visibility.mjs";
+import { decide, showAllPicture, fallbackOf, cropFor, scenePictures, pictureOf, nameVisible, usablePath, isDefaultIcon, cleanSettings, publicNameOf, PERM, DISP, DISPLAY } from "../scripts/core/visibility.mjs";
 
 const base = (o = {}) => ({
   isGM: false, hasActor: true, permission: PERM.LIMITED, isOwner: false, owned: false, hidden: false, visible: true,
@@ -77,8 +77,8 @@ await test("disguise: players get the token texture and the token-side name; GM 
 
 await test("Show to all keeps the disguise (also when the GM sends it) and sends only a public name", () => {
   const r = base({ isGM: true, tokenSrc: "worlds/w/tokens/civilian.webp", tokenName: "Civilian", protoName: "Hero" });
-  assert.deepEqual(showAllPicture(r), { img: "worlds/w/tokens/civilian.webp", name: "Civilian" });
-  assert.deepEqual(showAllPicture(base({ isGM: true, displayName: DISPLAY.OWNER })), { img: "worlds/w/portraits/hero.webp", name: "" });
+  assert.deepEqual(showAllPicture(r), { img: "worlds/w/tokens/civilian.webp", fallback: "", crop: "full", name: "Civilian" });
+  assert.deepEqual(showAllPicture(base({ isGM: true, displayName: DISPLAY.OWNER, cropActor: "face" })), { img: "worlds/w/portraits/hero.webp", fallback: "worlds/w/tokens/hero.webp", crop: "face", name: "" });
   assert.equal(showAllPicture(base({ hasActor: false })), null);
 });
 
@@ -114,6 +114,31 @@ await test("paths: no wildcard, no data:/javascript:", () => {
   assert.equal(usablePath("javascript:alert(1)"), "");
   assert.equal(usablePath("tokens/thug-*.webp"), "");
   assert.equal(usablePath(42), "");
+});
+
+await test("404 fallback (owner 2026-12-02): the token art; none for a disguise or when it is the picture itself", () => {
+  const d = decide(base(), S);
+  assert.equal(d.img, "worlds/w/portraits/hero.webp");
+  assert.equal(d.fallback, "worlds/w/tokens/hero.webp");
+  assert.equal(decide(base({ tokenSrc: "worlds/w/tokens/civilian.webp", tokenName: "Civilian" }), S).fallback, "", "masked: shows the texture already");
+  assert.equal(decide(base({ actorImg: "icons/svg/mystery-man.svg" }), S).fallback, "", "placeholder portrait: the texture IS the picture");
+  assert.equal(fallbackOf(base({ tokenSrc: "icons/svg/cowled.svg" }), "x.webp"), "");
+  assert.equal(fallbackOf(base({ tokenSrc: "tokens/a-*.webp" }), "x.webp"), "");
+});
+
+await test("crop: the actor's preset only on the actor's portrait; a disguise or the token art always whole", () => {
+  assert.equal(decide(base({ cropActor: "face" }), S).crop, "face");
+  assert.equal(decide(base({ cropActor: "nonsense" }), S).crop, "full");
+  assert.equal(decide(base({ cropActor: "bust", tokenSrc: "worlds/w/tokens/civilian.webp", tokenName: "Civilian" }), S).crop, "full");
+  assert.equal(decide(base({ cropActor: "bust", isGM: true, tokenSrc: "worlds/w/tokens/civilian.webp", tokenName: "Civilian" }), S).crop, "bust", "the GM sees the portrait");
+  assert.equal(decide(base({ cropActor: "face", actorImg: "icons/svg/mystery-man.svg" }), S).crop, "full");
+  assert.equal(cropFor(base({ cropActor: "face" }), "worlds/w/tokens/hero.webp"), "full", "the fallback is not cropped");
+});
+
+await test("scene pictures for the depth tool: the portrait and a disguise's texture, each once", () => {
+  const list = scenePictures([base(), base({ tokenSrc: "worlds/w/tokens/civilian.webp", tokenName: "Civilian" }), base(), base({ hasActor: false }), null]);
+  assert.deepEqual(list, ["worlds/w/portraits/hero.webp", "worlds/w/tokens/civilian.webp"]);
+  assert.deepEqual(scenePictures([base({ actorImg: "icons/svg/mystery-man.svg" })]), ["worlds/w/tokens/hero.webp"]);
 });
 
 done();

@@ -1,8 +1,8 @@
 // Ids shared by the glue files.
 export const MODULE_ID = "moinens-hover-portraits";
 export const AIGEN_ID = "moinens-ai-gen";
-/** Token flags (per document, GM): hide the portrait; hide it from the actor's owner too. */
-export const FLAGS = Object.freeze({ hide: "hide", hideOwner: "hideOwner" });
+/** Flags (GM): on the token, hide the portrait / hide it from the actor's owner too; on the base actor, the crop preset. */
+export const FLAGS = Object.freeze({ hide: "hide", hideOwner: "hideOwner", crop: "crop" });
 /** The bus message of "Show to all". */
 export const BUS_SHOW = "show";
 /** The fade out (CSS) and the time the machine stays in "leaving". */
