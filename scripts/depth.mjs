@@ -21,6 +21,7 @@ const STILL_FRAMES = 6;
 const assets = new SizedLru({ budget: ASSET_BUDGET, onEvict: (k, a) => a?.bitmap?.close?.() });
 const pending = new Map();
 let lib = null, R = null, canvas = null, raf = 0, lingerT = 0, guard = null, disabled = "";
+let building = null, builds = 0, starts = 0;   // the renderer being built (shader linking), its generation, start() calls
 let play = null;              // {asset, target(), strength, onFirst, onSlow, drawn, still, sig}
 let motion = null, uploaded = "", lastT = 0, clock = 0, lastKind = null, lastCpu = 0;
 let lastError = "";           // the last asset load failure (whyNot / flat-reason.mjs)
@@ -68,23 +69,50 @@ export function prefetch(info, side) {
   return p;
 }
 
+const GL_ATTRS = Object.freeze({ alpha: true, premultipliedAlpha: false });
+
+/**
+ * The renderer, now (R) or once built (a promise). 2026-12-03 (parallax perf): its shader is linked in the background
+ * (ai-gen's ParallaxRenderer.createAsync, parallaxLib 3; the blocking create was one 100-300 ms task of the first hover); an
+ * older ai-gen without it: the blocking create, as before. destroyRenderer() (linger, the guard) drops a build still running
+ * (createAsync frees its context). A lost context is replaced by a new canvas at the next hover (no restore of the old one).
+ */
 function ensureRenderer() {
   clearTimeout(lingerT); lingerT = 0;
   if (R && !R.lost) return R;
-  canvas?.remove();
-  canvas = document.createElement("canvas");
-  canvas.className = "mhp-depth";
-  canvas.setAttribute("aria-hidden", "true");
-  try { R = lib.ParallaxRenderer.create(canvas, { alpha: true, premultipliedAlpha: false }); } catch (e) { warn("depth portrait: WebGL2 renderer failed", e); R = null; }
-  if (!R) { disabled = "nogl"; canvas = null; return null; }
+  return (building ??= buildRenderer());
+}
+
+async function buildRenderer() {
+  const my = ++builds;
+  const live = () => my === builds && !disabled;
+  const cv = document.createElement("canvas");
+  cv.className = "mhp-depth";
+  cv.setAttribute("aria-hidden", "true");
+  const PR = lib.ParallaxRenderer;
+  let r = null, failed = false;
+  try { r = PR.createAsync ? await PR.createAsync(cv, GL_ATTRS, live) : PR.create(cv, GL_ATTRS); }
+  catch (e) { failed = true; if (live()) warn("depth portrait: WebGL2 renderer failed", e); }
+  if (!live()) { r?.destroy(); return null; }   // dropped meanwhile (createAsync already freed its own)
+  building = null;
+  if (!r) {
+    if (!failed && cv.getContext("webgl2")?.isContextLost?.()) return null;   // lost while linking: the next hover tries again
+    disabled = "nogl";
+    return null;
+  }
+  destroyRenderer({ keepBuild: true });   // a lost one, if any (its canvas leaves the page)
+  R = r; canvas = cv;
   stats.contexts++;
   uploaded = "";
   guard ??= lib.createCostGuard();
-  canvas.addEventListener("webglcontextlost", (ev) => { ev.preventDefault(); if (R) R.lost = true; uploaded = ""; });
-  return R;
+  // no preventDefault: this context is never restored (the next hover builds a new one), so a dropped canvas cannot come
+  // back to life as an orphan context
+  cv.addEventListener("webglcontextlost", () => { if (R === r) { r.lost = true; uploaded = ""; } });
+  return r;
 }
 
-function destroyRenderer() {
+function destroyRenderer({ keepBuild = false } = {}) {
+  if (!keepBuild) { builds++; building = null; }
   cancelAnimationFrame(raf); raf = 0;
   try { R?.destroy(); } catch { /* lost */ }
   R = null; uploaded = "";
@@ -94,10 +122,15 @@ function destroyRenderer() {
 /**
  * Start drawing an asset into `host` (the picture's box, `w` x `h` CSS px). `target()` -> {x, y, box} (pointer + token
  * box in viewport px) or null; `strength` = the motion setting (0..2); onFirst(ms) after the first drawn frame; onSlow()
- * when the guard turns the layer off.
+ * when the guard turns the layer off. Resolves false when it cannot draw, or when stop() / another start() came first
+ * while the renderer was being built.
  */
-export function start({ asset, host, w, h, target, strength = 1, onFirst = null, onSlow = null }) {
-  if (!asset || disabled || !lib || !ensureRenderer()) return false;
+export async function start({ asset, host, w, h, target, strength = 1, onFirst = null, onSlow = null }) {
+  if (!asset || disabled || !lib) return false;
+  const my = ++starts;
+  const r = R && !R.lost ? ensureRenderer() : await ensureRenderer();
+  if (my !== starts || !r || r !== R) return false;
+  clearTimeout(lingerT); lingerT = 0;
   if (canvas.parentElement !== host) host.append(canvas);
   canvas.classList.remove("mhp-live");
   const b = lib.backingSize(w, h, globalThis.devicePixelRatio ?? 1, { cap: 2 });
@@ -116,6 +149,7 @@ export function start({ asset, host, w, h, target, strength = 1, onFirst = null,
 
 /** Stop drawing (the overlay fades out with it); the context lingers for the next hover. */
 export function stop() {
+  starts++;            // a start() still waiting for the renderer gives up
   play = null;
   cancelAnimationFrame(raf); raf = 0;
   canvas?.classList.remove("mhp-live");
@@ -189,7 +223,7 @@ function draw() {
 
 export function status() {
   return {
-    lib: !!lib, disabled, context: !!R && !R.lost, playing: !!play, drawn: !!play?.drawn, assets: assets.size, assetBytes: assets.bytes,
+    lib: !!lib, disabled, context: !!R && !R.lost, building: !!building, playing: !!play, drawn: !!play?.drawn, assets: assets.size, assetBytes: assets.bytes,
     pending: pending.size, guard: guard?.state?.() ?? null, whyNot: whyNot(), lastError, ...stats
   };
 }

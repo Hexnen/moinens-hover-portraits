@@ -104,11 +104,13 @@ export async function show(view) {
     return why ? flat(why, `ai-gen ${li.aigen ?? "-"}, parallaxLib ${li.version ?? "-"}`) : flat("asset-failed", depth.lastLoadError());
   }
   row.depthWhy = "";
-  const started = depth.start({
+  // (async since 2026-12-03: the first hover waits for the renderer's shader to link in the background)
+  const started = await depth.start({
     asset, host: overlay.mediaHost(), w: rect.layerW, h: rect.layerH, target, strength: c.motion,
     onFirst: () => { if (my === seq && cur) { cur.depthLive = true; overlay.tilt("none"); row.depthMs = Math.round(performance.now() - t0); } },
     onSlow: () => { if (my === seq && cur) { cur.depthLive = false; cssTilt(); flat(depth.whyNot() || "renderer:slow"); } }
   });
+  if (my !== seq) return my;
   return started ? my : flat(depth.whyNot() || "renderer:nogl");
 }
 
