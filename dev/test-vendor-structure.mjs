@@ -32,6 +32,14 @@ await test("moinen-sync copy equals its manifest", () => {
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
 });
 
+await test("moinen-color copy equals its manifest; the frame accent samples through it (no sampler of its own)", () => {
+  assert.match(read("scripts/accent.mjs"), /import \{ suggestHex \} from "\.\/shared\/color\/palette\.mjs";/);
+  const tool = path.resolve(mod, "../../dev-shared/moinen-color/sync.mjs");
+  if (!fs.existsSync(tool)) return;
+  const r = spawnSync(process.execPath, [tool, "--check", "."], { cwd: mod, encoding: "utf8" });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+});
+
 await test("manifest: every file exists, id, socket, manifest URLs", () => {
   const m = JSON.parse(read("module.json"));
   assert.equal(m.id, "moinens-hover-portraits");
@@ -86,7 +94,7 @@ await test("other modules only through their public APIs: no import from a sibli
     if (f !== "scripts/th.mjs") assert.doesNotMatch(s, /game\.modules\.get\((TH_ID|"moinens-talking-heads")\)/, `${f}: Talking Heads only through th.mjs`);
     if (f !== "scripts/aigen.mjs") assert.doesNotMatch(s, /game\.modules\.get\((AIGEN_ID|"moinens-ai-gen")\)/, `${f}: ai-gen only through aigen.mjs`);
   }
-  // no local copy of the colour sampler (owner: reuse ai-gen's / TH's through api.colors, never a third copy)
+  // no local copy of the colour sampler: the shared library's vendored copy (scripts/shared/color) only, never a hand copy
   assert.ok(!walk("scripts").some((f) => /color-sample/.test(f)), "no color-sample copy here");
 });
 

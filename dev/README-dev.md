@@ -12,7 +12,7 @@ Plan and binding owner decisions: `Data/dev-shared/hover-portrait-proposal.md` (
 - `scripts/*.mjs` Foundry glue, one job per file: `record.mjs` (token -> record), `decision.mjs`, `hover.mjs` (hooks +
   machine), `presenter.mjs` (one show: picture, CSS tilt, depth layer, timings, 404 fallback), `overlay.mjs` (the live
   hover element), `card.mjs` (the card DOM, shared by the hover and the pins), `pins.mjs` (pinned cards), `th.mjs`
-  (Talking Heads public API only), `accent.mjs` (frame accent: TH intro colour, else `api.colors` sampler),
+  (Talking Heads public API only), `accent.mjs` (frame accent: TH intro colour, else the vendored moinen-color sampler),
   `scene-depth.mjs` ("Compute depth for scene" through ai-gen `api.depth.run` v2), `depth.mjs` (WebGL layer through `api.parallaxLib`), `images.mjs` (decoded `<img>` cache),
   `preload.mjs`, `screen.mjs` (viewport + obstacles), `show-all.mjs` (moinen-sync bus), `keys.mjs`, `settings.mjs`,
   `settings-app.mjs`, `token-config.mjs`, `aigen.mjs`, `flat-reason.mjs` (a flat card's reason: log line, GM hint for a
@@ -48,7 +48,8 @@ Plan and binding owner decisions: `Data/dev-shared/hover-portrait-proposal.md` (
 - Phase 3: TH apiVersion 3 (added at the source): `api.stage.has/highlight/clear` (`stage-highlight.mjs`, pure
   `stagedFor` in `state.mjs`), `api.intro.colorsOf`, `api.colors` (TH's own `color-sample.mjs`). A staged character gets
   no hover, its bust glows (local, one at a time, intro colour else TH's warm default). Frame accent = intro colour,
-  else the sampled colour (`api.colors` of TH, else ai-gen's new `api.colors` on its byte-identical sampler copy).
+  else the sampled colour (`suggestHex` of the shared moinen-color library, vendored in `scripts/shared/color/` since
+  2026-12-06: the same sampler TH's and ai-gen's `api.colors` give, without needing either module).
 - Owner 2026-12-02: a portrait that fails (404) falls back to the token art (remembered 30 s).
 - Phase 4: "Compute depth for scene" (settings window + scene context menu, GM only, local engine forced, ai-gen asks
   before any model download; ai-gen `api.depth` version 2 takes `document`, `engine`, `onStatus`), crop preset per actor

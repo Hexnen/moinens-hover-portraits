@@ -1,26 +1,19 @@
 // The frame accent (phase 3, family frame): the character's Talking Heads intro colour when it has one, else the picture's
-// own telling colour from the intro window's colour sampler (color-sample.mjs), reached through a public API: Talking
-// Heads' api.colors, else Moinen's AI Gen's api.colors (ai-gen carries TH's sampler byte-identical; no copy here). Neither
-// module = "" (the CSS default accent).
-import { thApi, introColor } from "./th.mjs";
-import { api as aigenApi } from "./aigen.mjs";
+// own telling colour from the shared colour library moinen-color (scripts/shared/color/, vendored byte-identical from
+// Data/dev-shared/moinen-color: the same suggestHex that Talking Heads' and AI Gen's api.colors give, so the colour is the one
+// they would pick, now without needing either module).
+import { introColor } from "./th.mjs";
+import { suggestHex } from "./shared/color/palette.mjs";
 
 const SIDE = 160;           // the sampler bins at most ~40 000 pixels: a 160 px copy is plenty
 const MAX = 256;
 const sampled = new Map();  // src -> "#rrggbb" | "" (insertion order = age)
 
-/** {suggest(rgba, w, h, {count})} of TH or ai-gen, or null. */
-export function colorSampler() {
-  const ok = (c) => (c && Number(c.version) >= 1 && typeof c.suggest === "function" ? c : null);
-  return ok(thApi()?.colors) ?? ok(aigenApi()?.colors);
-}
-
-/** The picture's first suggested colour (cached per path). `el` = its decoded <img>. "" for a video, a cross-origin
- *  picture the canvas may not read, or no sampler. */
+/** The picture's first suggested colour (cached per path). `el` = its decoded <img>. "" for a video or a cross-origin
+ *  picture the canvas may not read. */
 export function sampleColor(src, el) {
   if (sampled.has(src)) return sampled.get(src);
-  const S = colorSampler();
-  if (!S || !el || el.tagName !== "IMG" || !el.naturalWidth) return "";
+  if (!el || el.tagName !== "IMG" || !el.naturalWidth) return "";
   let hex = "";
   try {
     const k = Math.min(1, SIDE / Math.max(el.naturalWidth, el.naturalHeight));
@@ -28,7 +21,7 @@ export function sampleColor(src, el) {
     const cv = new OffscreenCanvas(w, h);
     const ctx = cv.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(el, 0, 0, w, h);
-    hex = S.suggest(ctx.getImageData(0, 0, w, h).data, w, h, { count: 1 })[0] ?? "";
+    hex = suggestHex(ctx.getImageData(0, 0, w, h).data, w, h, { count: 1 })[0] ?? "";
   } catch { hex = ""; }
   sampled.set(src, hex);
   if (sampled.size > MAX) sampled.delete(sampled.keys().next().value);
