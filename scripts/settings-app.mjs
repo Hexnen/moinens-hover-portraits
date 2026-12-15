@@ -11,6 +11,8 @@ import { clashes } from "./keys.mjs";
 import * as presenter from "./presenter.mjs";
 import { hoveredToken } from "./hover.mjs";
 import { computeSceneDepth, depthApi } from "./scene-depth.mjs";
+import { formOf } from "./core/world-form.mjs";
+import { formBaseline } from "./shared/sync/index.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -30,8 +32,12 @@ export class HoverSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) 
     footer: { template: "templates/generic/form-footer.hbs" }
   };
 
+  /** What the window showed (moinen-sync S8): Save writes only the fields changed since, onto the current world (HP-1). */
+  #fb = null;
+
   async _prepareContext() {
     const w = readWorld();
+    this.#fb = formBaseline(() => formOf(readWorld()));
     const rules = cleanSettings(w);
     const loc = (k) => game.i18n.localize(k);
     return {
@@ -65,8 +71,9 @@ export class HoverSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) 
 
   static async #onSubmit(event, form) {
     const v = HoverSettingsApp.#values(form);
-    const now = readWorld();
-    for (const [k, val] of Object.entries(v)) if (JSON.stringify(now[k]) !== JSON.stringify(val)) await setSetting(k, val);
+    const fb = this.#fb ?? formBaseline(() => formOf(readWorld()));
+    for (const [k, val] of Object.entries(v)) fb.set(k, val);
+    await fb.save(async (patch) => { for (const [k, val] of Object.entries(patch)) await setSetting(k, val); });
   }
 
   static #onSceneDepth() { computeSceneDepth(canvas?.scene); }

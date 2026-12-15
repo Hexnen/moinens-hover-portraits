@@ -5,13 +5,25 @@ import { MODULE_ID } from "./constants.mjs";
 import { POSITIONS, SIZE, SIZE_DEFAULTS, cleanSize } from "./core/placement.mjs";
 import { PERM, IN_COMBAT, DISPOSITION_KEYS, cleanSettings } from "./core/visibility.mjs";
 import { SHOW_MS } from "./core/packet.mjs";
+import { FRAME_KEYS } from "./core/world-form.mjs";
 
-export const FRAMES = Object.freeze(["family", "simple", "none"]);
+export const FRAMES = FRAME_KEYS;
 const F = () => foundry.data.fields;
 const L = (k) => `MHP.Settings.${k}`;
 let cache = null;
 const listeners = new Set();
 const changed = () => { cache = null; for (const fn of listeners) { try { fn(); } catch (e) { console.warn(`${MODULE_ID} | settings listener`, e); } } };
+
+/**
+ * Client settings live in localStorage and their onChange runs only in the tab that wrote them (client-settings.mjs:327 [K]):
+ * a second tab kept its cached cfg() (e.g. "enabled" switched off there stayed on here). The browser's "storage" event fires
+ * in every OTHER tab of the origin when a key changes: drop the cache on ours (bughunt6 HP-3). Installed in registerSettings.
+ */
+export function watchOtherTabs(win = globalThis.window) {
+  const fn = (ev) => { if (ev?.key == null || String(ev.key).startsWith(`${MODULE_ID}.`)) changed(); };
+  win?.addEventListener?.("storage", fn);
+  return () => win?.removeEventListener?.("storage", fn);
+}
 
 /** fn() after any of our settings changed; returns off(). */
 export function onSettings(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -20,6 +32,7 @@ const choices = (keys, prefix) => Object.fromEntries(keys.map((k) => [k, `${pref
 
 export function registerSettings(menuClass) {
   const reg = (key, o) => game.settings.register(MODULE_ID, key, { name: `${L(key)}.Name`, hint: `${L(key)}.Hint`, onChange: changed, ...o });
+  watchOtherTabs();
   // client (core window)
   reg("enabled", { scope: "client", config: true, type: new (F().BooleanField)({ initial: true }) });
   reg("position", { scope: "client", config: true, type: new (F().StringField)({ initial: "auto", choices: choices(POSITIONS, "MHP.Position") }) });
