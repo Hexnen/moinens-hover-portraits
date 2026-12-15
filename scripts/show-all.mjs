@@ -16,11 +16,19 @@ import { close as closeHover } from "./hover.mjs";
 
 let S = null;
 let timer = 0;
+let shown = null;   // {key, scene}: the "Show to all" card of this page, until its time is up
 
 /** In init (moinen-sync wants the handlers before "ready"). */
 export function installShowAll() {
   S = sync(MODULE_ID);
   S.bus.on(BUS_SHOW, receive, { from: "gm", schema: (body) => cleanPacket(body), rate: { n: 6, ms: 3000 } });
+  // the card belongs to its scene: it goes when this page leaves it (another scene or none; a redraw of it keeps the card)
+  Hooks.on("canvasTearDown", (_canvas, opts) => {
+    if (!shown || opts?.nextScene?.id === shown.scene) return;
+    clearTimeout(timer);
+    presenter.hide(shown.key);
+    shown = null;
+  });
 }
 
 function receive(p) {
@@ -31,6 +39,7 @@ function receive(p) {
   clearTimeout(timer);
   const key = `all:${p.from ?? ""}:${p.seed ?? ""}`;
   const token = p.token ? canvas.tokens?.get(p.token) ?? null : null;   // geometry only (the tilt); nothing read from it
+  shown = { key, scene: p.scene };
   presenter.show({ key, kind: "all", src: p.img, fallback: p.fallback, crop: p.crop, accent: p.accent, name: p.name, badges: [], token, depth: p.depth ? { ...p.depth, image: p.img } : null, how: "all" });
   timer = setTimeout(() => presenter.hide(key), ms);
 }
